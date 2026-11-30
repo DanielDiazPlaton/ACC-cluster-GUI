@@ -4,7 +4,13 @@ project(ACC_cluster_GUI C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
 set(LV_CONF_PATH ${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h CACHE STRING "" FORCE)
-add_definitions(-DLV_CONF_INCLUDE_SIMPLE)
+add_compile_definitions(LV_CONF_INCLUDE_SIMPLE)
+
+if(NOT CMAKE_CROSSCOMPILING)
+    add_compile_definitions(USE_SDL=1)
+else()
+    add_compile_definitions(USE_LINUX_EMBEDDED=1)
+endif()
 
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -25,7 +31,9 @@ if(NOT CMAKE_CROSSCOMPILING)
     find_package(SDL2 REQUIRED)
     target_include_directories(Cluster_GUI PRIVATE ${SDL2_INCLUDE_DIRS})
     target_link_libraries(Cluster_GUI PRIVATE ${SDL2_LIBRARIES})
-    target_compile_definitions(Cluster_GUI PRIVATE USE_SDL=1)
-else()
-    target_compile_definitions(Cluster_GUI PRIVATE USE_LINUX_EMBEDDED=1)
 endif()
+
+include(GNUInstallDirs)
+install(TARGETS Cluster_GUI
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
