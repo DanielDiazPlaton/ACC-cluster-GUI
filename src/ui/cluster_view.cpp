@@ -121,7 +121,7 @@ void ClusterView::create_left_panel(lv_obj_t* parent) {
         lv_arc_set_bg_angles(arc, 0, r.angle);
         lv_arc_set_range(arc, 0, 100);
         lv_arc_set_value(arc, 100);
-        lv_obj_align(arc, LV_ALIGN_LEFT_MID, 130, 15);
+        lv_obj_align(arc, LV_ALIGN_LEFT_MID, 70 + (100 - r.size) * 11 / 2, 15);
         lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
         lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_arc_color(arc, lv_color_hex(r.color), LV_PART_INDICATOR);
@@ -134,7 +134,7 @@ void ClusterView::create_left_panel(lv_obj_t* parent) {
     lv_label_set_text(score_lbl, "9");
     lv_obj_set_style_text_font(score_lbl, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(score_lbl, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_align(score_lbl, LV_ALIGN_LEFT_MID, 175, 15);
+    lv_obj_align(score_lbl, LV_ALIGN_LEFT_MID, 205, 75);
 
     // Texto de encabezado Drive Next
     lv_obj_t* trip_title = lv_label_create(parent);
@@ -148,7 +148,7 @@ void ClusterView::create_left_panel(lv_obj_t* parent) {
     lv_label_set_text(trip_stats, "- Efficiency   9\n- Driving      9\n- Safety       7");
     lv_obj_set_style_text_font(trip_stats, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(trip_stats, lv_color_hex(0xBDD1F8), 0);
-    lv_obj_align(trip_stats, LV_ALIGN_LEFT_MID, 250, 15);
+    lv_obj_align(trip_stats, LV_ALIGN_LEFT_MID, 130, 115);
 }
 
 void ClusterView::create_right_panel(lv_obj_t* parent) {
@@ -197,7 +197,7 @@ void ClusterView::create_bottom_status(lv_obj_t* parent) {
     lv_obj_t* mode = lv_label_create(parent);
     lv_label_set_text(mode, "CITY");
     lv_obj_set_style_text_color(mode, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_align(mode, LV_ALIGN_BOTTOM_LEFT, 310, -40);
+    lv_obj_align(mode, LV_ALIGN_BOTTOM_LEFT, 365, -40);
 
     // Testigo Freno (!)
     lv_obj_t* brake = lv_label_create(parent);
@@ -225,14 +225,30 @@ void ClusterView::update(const ClusterState& data) {
             break;
         case ACCState::STANDBY:
             lv_obj_clear_flag(acc_label, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(acc_label, "ACC");
             lv_obj_set_style_text_color(acc_label, lv_color_hex(0xFFA500), 0);
             break;
         case ACCState::ACTIVE:
             lv_obj_clear_flag(acc_label, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(acc_label, "ACC");
             lv_obj_set_style_text_color(acc_label, lv_color_hex(0x00FF44), 0);
             break;
+        case ACCState::FOLLOWING:
+            lv_obj_clear_flag(acc_label, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(acc_label, "SEGUIMIENTO");
+            lv_obj_set_style_text_color(acc_label, lv_color_hex(0x00FF44), 0);
+            break;
+
+        case ACCState::AEB:
+    
         case ACCState::BRAKING_ALERT:
             lv_obj_clear_flag(acc_label, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(acc_label, "FRENAR");
+            lv_obj_set_style_text_color(acc_label, lv_color_hex(0xFF0000), 0);
+            break;
+        case ACCState::FAULT:
+            lv_obj_clear_flag(acc_label, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(acc_label, "FALLA ACC");
             lv_obj_set_style_text_color(acc_label, lv_color_hex(0xFF0000), 0);
             break;
     }

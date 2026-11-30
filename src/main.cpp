@@ -39,7 +39,7 @@ int main() {
         } else {
             state.acc_state = ACCState::STANDBY;
         }
-
+        
         cluster.update(state);
 
         uint32_t delay = lv_timer_handler();
