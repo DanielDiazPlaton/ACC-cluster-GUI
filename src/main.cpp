@@ -1,20 +1,30 @@
 #include "lvgl/lvgl.h"
+#include "ui/cluster_view.h"
+#include "cluster_data.h"
+#include <unistd.h>
+
 #if defined(USE_SDL)
 #include "lvgl/src/drivers/sdl/lv_sdl_window.h"
 #else
 #include "cluster_protocol.h"
 #include <cstring>
+#include <time.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #endif
-#include "ui/cluster_view.h"
-#include "cluster_data.h"
-#include <unistd.h>
 
 #define SCREEN_RES_X 1024
 #define SCREEN_RES_Y 600
 
 #if !defined(USE_SDL)
+// Reloj en milisegundos para que LVGL sepa cuándo refrescar en Linux embebido
+static uint32_t linux_tick_cb(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<uint32_t>((ts.tv_sec * 1000ULL) + (ts.tv_nsec / 1000000ULL));
+}
+
+// Socket UNIX no bloqueante donde 'monitor' envía los paquetes recibidos por SPI
 static int init_gui_ipc_socket() {
     int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK, 0);
     if (fd < 0) return -1;
@@ -40,6 +50,9 @@ int main() {
     lv_display_t* disp = lv_sdl_window_create(SCREEN_RES_X, SCREEN_RES_Y);
     lv_sdl_window_set_title(disp, "Instrument Cluster & ACC Dashboard");
 #else
+    // Registro del reloj justo después de lv_init()
+    lv_tick_set_cb(linux_tick_cb);
+
     lv_display_t* disp = lv_linux_fbdev_create();
     lv_linux_fbdev_set_file(disp, "/dev/fb0");
     int ipc_fd = init_gui_ipc_socket();
@@ -52,15 +65,20 @@ int main() {
     state.acc_state = ACCState::STANDBY;
     cluster.update(state);
 
+#if defined(USE_SDL)
     int tick = 0;
+#endif
+
     while (1) {
 #if defined(USE_SDL)
+        // Simulación local solo cuando compilas en PC con SDL2
         tick++;
         state.speed_kmh = 60.0f + 20.0f * (tick % 50) / 50.0f;
         state.engine_rpm = 1500.0f + (state.speed_kmh * 25.0f);
         state.acc_state = (tick % 200 < 100) ? ACCState::ACTIVE : ACCState::STANDBY;
         cluster.update(state);
 #else
+        // Lectura en tiempo real desde 'monitor' (puente SPI <-> FRDM-MCXN947)
         if (ipc_fd >= 0) {
             Spi_ToCluster_Packet_t pkt;
             bool updated = false;
@@ -97,7 +115,7 @@ int main() {
 #endif
 
         uint32_t delay = lv_timer_handler();
-        if (delay > 20) delay = 20;  // Evita bloqueos si LVGL devuelve LV_NO_TIMER_READY
+        if (delay > 20) delay = 20;
         usleep(delay * 1000);
     }
 
