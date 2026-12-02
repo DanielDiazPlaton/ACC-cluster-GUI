@@ -174,13 +174,21 @@ void ClusterView::create_right_panel(lv_obj_t* parent) {
     lv_label_set_text(dte_title, "Distance To Empty");
     lv_obj_set_style_text_font(dte_title, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(dte_title, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_align(dte_title, LV_ALIGN_RIGHT_MID, -80, -35);
+    lv_obj_align(dte_title, LV_ALIGN_RIGHT_MID, -80, -55);
 
     dte_label = lv_label_create(parent);
     lv_label_set_text(dte_label, "[Car] -- 295 km");
     lv_obj_set_style_text_font(dte_label, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(dte_label, lv_color_hex(0xBDD1F8), 0);
-    lv_obj_align(dte_label, LV_ALIGN_RIGHT_MID, -80, 15);
+    lv_obj_align(dte_label, LV_ALIGN_RIGHT_MID, -80, -10);
+
+    // Telemetría de sensores en tiempo real (CAN 0x181)
+    sensors_label = lv_label_create(parent);
+    lv_label_set_text(sensors_label, "LiDAR: --\nUS: --");
+    lv_obj_set_style_text_font(sensors_label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(sensors_label, lv_color_hex(0x8DA4D0), 0);
+    lv_obj_set_style_text_align(sensors_label, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(sensors_label, LV_ALIGN_RIGHT_MID, -80, 50);
 }
 
 void ClusterView::create_bottom_status(lv_obj_t* parent) {
@@ -210,7 +218,7 @@ void ClusterView::create_bottom_status(lv_obj_t* parent) {
 }
 
 void ClusterView::update(const ClusterState& data) {
-    char buf[32];
+    char buf[64];
     snprintf(buf, sizeof(buf), "%d", static_cast<int>(data.speed_kmh));
     lv_label_set_text(speed_label, buf);
 
@@ -252,11 +260,46 @@ void ClusterView::update(const ClusterState& data) {
     snprintf(buf, sizeof(buf), "ODO   %u km", data.odo_km);
     lv_label_set_text(odo_label, buf);
 
+    const bool lidar_ok = (data.lidar_dist_cm > 0U && data.lidar_dist_cm < 0xFFFFU);
+    const bool us_ok    = (data.ultrasonic_dist_cm > 0U && data.ultrasonic_dist_cm < 0xFFFFU);
+
     if (data.lead_car_detected) {
-        snprintf(buf, sizeof(buf), "[ACC] %d m (G%u)",
-                 static_cast<int>(data.lead_car_distance_m), data.time_gap_level);
+        if (lidar_ok || us_ok) {
+            uint16_t fused_cm = 0xFFFFU;
+            if (lidar_ok && us_ok) {
+                fused_cm = (data.lidar_dist_cm < data.ultrasonic_dist_cm)
+                               ? data.lidar_dist_cm
+                               : data.ultrasonic_dist_cm;
+            } else {
+                fused_cm = lidar_ok ? data.lidar_dist_cm : data.ultrasonic_dist_cm;
+            }
+            snprintf(buf, sizeof(buf), "[ACC] %u cm (G%u)", fused_cm, data.time_gap_level);
+        } else {
+            snprintf(buf, sizeof(buf), "[ACC] %d m (G%u)",
+                     static_cast<int>(data.lead_car_distance_m), data.time_gap_level);
+        }
     } else {
         snprintf(buf, sizeof(buf), "[Car] -- %d km", data.distance_to_empty);
     }
     lv_label_set_text(dte_label, buf);
+
+    if (sensors_label) {
+        char lidar_str[16];
+        char us_str[16];
+
+        if (lidar_ok) {
+            snprintf(lidar_str, sizeof(lidar_str), "%u cm", data.lidar_dist_cm);
+        } else {
+            snprintf(lidar_str, sizeof(lidar_str), "--");
+        }
+
+        if (us_ok) {
+            snprintf(us_str, sizeof(us_str), "%u cm", data.ultrasonic_dist_cm);
+        } else {
+            snprintf(us_str, sizeof(us_str), "--");
+        }
+
+        snprintf(buf, sizeof(buf), "LiDAR: %s\nUS: %s", lidar_str, us_str);
+        lv_label_set_text(sensors_label, buf);
+    }
 }

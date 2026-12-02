@@ -22,4 +22,5 @@ private:
     lv_obj_t* fuel_bar{nullptr};
     lv_obj_t* odo_label{nullptr};
     lv_obj_t* dte_label{nullptr};
+    lv_obj_t* sensors_label{nullptr};
 };
